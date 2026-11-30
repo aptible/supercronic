@@ -29,11 +29,6 @@ jobs:
         VERSION: ${{ github.event.release.tag_name }}
       run: make release VERSION="$VERSION"
 
-    - name: gh login
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      run: echo "$GITHUB_TOKEN" | gh auth login --with-token
-
     - name: upload assets to release
       env:
         TAG_NAME: ${{ github.event.release.tag_name }}
