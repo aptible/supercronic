@@ -75,6 +75,18 @@ wait_for() {
   SUPERCRONIC_ARGS="-json" run_supercronic "${BATS_TEST_DIRNAME}/noop.crontab" | grep -iE "^{"
 }
 
+@test "it adds selected environment metadata to JSON job logs" {
+  output="$(SERVICE_NAME=worker APP_REF=abc123 SUPERCRONIC_ARGS="-json -log-metadata SERVICE_NAME -log-metadata release=APP_REF" \
+    run_supercronic "${BATS_TEST_DIRNAME}/hello.crontab" 2s)"
+  echo "$output" | grep '"channel":"stdout"' | grep '"service_name":"worker"' | grep '"release":"abc123"'
+}
+
+@test "it rejects log metadata without JSON logging" {
+  run "${BATS_TEST_DIRNAME}/../supercronic" -log-metadata SERVICE_NAME -test "${BATS_TEST_DIRNAME}/noop.crontab"
+  [[ "$status" -eq 2 ]]
+  [[ "$output" == *"-log-metadata requires -json"* ]]
+}
+
 @test "it supports passing command logging through" {
   SUPERCRONIC_ARGS="-passthrough-logs" run_supercronic "${BATS_TEST_DIRNAME}/hello.crontab" | grep -iE "^hello from crontab$"
 }
