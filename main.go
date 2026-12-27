@@ -32,6 +32,8 @@ func main() {
 	debug := flag.Bool("debug", false, "enable debug logging")
 	quiet := flag.Bool("quiet", false, "do not log informational messages (takes precedence over debug)")
 	json := flag.Bool("json", false, "enable JSON logging")
+	metadata := logMetadata{}
+	flag.Func("log-metadata", "add ENV or field=ENV to JSON logs (repeatable)", metadata.add)
 	printVersion := flag.Bool("version", false, "print version and exit")
 	test := flag.Bool("test", false, "test crontab (does not run jobs)")
 	inotify := flag.Bool("inotify", false, "use inotify to detect crontab file changes")
@@ -54,6 +56,10 @@ func main() {
 	sentryAlias := flag.String("sentryDsn", "", "alias for sentry-dsn")
 	overlapping := flag.Bool("overlapping", false, "enable tasks overlapping")
 	flag.Parse()
+	if len(metadata) > 0 && !*json {
+		fmt.Fprintln(os.Stderr, "-log-metadata requires -json")
+		os.Exit(2)
+	}
 
 	var (
 		sentryDsn         string
@@ -90,7 +96,7 @@ func main() {
 	}
 
 	if *json {
-		logrus.SetFormatter(&logrus.JSONFormatter{})
+		logrus.SetFormatter(metadata.formatter())
 	} else {
 		logrus.SetFormatter(&logrus.TextFormatter{FullTimestamp: true})
 	}

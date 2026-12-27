@@ -175,6 +175,25 @@ INFO[2017-07-10T19:40:55+02:00] job succeeded                                 it
 ```
 
 
+### JSON log metadata
+
+With `-json`, repeat `-log-metadata` to include selected environment variables
+in Supercronic's logs. For example, to identify the environment and release:
+
+```sh
+ENVIRONMENT_NAME=staging APTIBLE_GIT_REF=abc123 \
+  ./supercronic -json -log-metadata ENVIRONMENT_NAME \
+  -log-metadata release_version=APTIBLE_GIT_REF ./my-crontab
+```
+
+The first flag adds `"environment_name":"staging"` using the lowercased variable
+name. The second adds `"release_version":"abc123"` using an explicit field name.
+Supercronic reads the variables at startup, skips unset variables, and keeps
+empty strings. Duplicate and reserved field names are rejected.
+
+Choose only values you want in your logs. These fields also appear with
+`-split-logs`. Raw command output sent through `-passthrough-logs` is unchanged.
+
 ## Debugging ##
 
 If your jobs aren't running, or you'd simply like to double-check your crontab
