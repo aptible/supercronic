@@ -16,6 +16,7 @@ import (
 	"github.com/aptible/supercronic/prometheus_metrics"
 	"github.com/evalphobia/logrus_sentry"
 	"github.com/fsnotify/fsnotify"
+	sentrysdk "github.com/getsentry/sentry-go"
 	"github.com/sirupsen/logrus"
 )
 
@@ -48,6 +49,7 @@ func main() {
 	)
 	splitLogs := flag.Bool("split-logs", false, "split log output into stdout/stderr")
 	passthroughLogs := flag.Bool("passthrough-logs", false, "passthrough logs from commands, do not wrap them in Supercronic logging")
+	monitorCrons := flag.Bool("sentry-crons", false, "send job check-ins to Sentry (requires a Sentry DSN)")
 	sentry := flag.String("sentry-dsn", "", "enable Sentry error logging, using provided DSN")
 	sentryEnvironmentFlag := flag.String("sentry-environment", "", "specify the application's environment for Sentry error reporting")
 	sentryReleaseFlag := flag.String("sentry-release", "", "specify the application's release version for Sentry error reporting")
@@ -147,6 +149,20 @@ func main() {
 	}
 
 	var sentryHook *logrus_sentry.SentryHook
+	if *monitorCrons {
+		if sentryDsn == "" {
+			logrus.Fatal("-sentry-crons requires -sentry-dsn or SENTRY_DSN")
+		}
+		client, err := sentrysdk.NewClient(sentrysdk.ClientOptions{
+			Dsn: sentryDsn, Environment: sentryEnvironment, Release: sentryRelease,
+		})
+		if err != nil {
+			logrus.Fatalf("Could not initialize Sentry Crons: %v", err)
+		}
+		cron.SentryClient = client
+		defer client.Flush(2 * time.Second)
+	}
+
 	if sentryDsn != "" {
 		sentryLevels := []logrus.Level{
 			logrus.PanicLevel,

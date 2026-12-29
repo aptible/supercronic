@@ -16,7 +16,8 @@ type CrontabLine struct {
 
 type Job struct {
 	CrontabLine
-	Position int
+	Position   int
+	SentrySlug string
 }
 
 type Context struct {

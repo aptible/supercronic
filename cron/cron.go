@@ -3,7 +3,9 @@ package cron
 import (
 	"bufio"
 	"context"
+	"crypto/sha256"
 	"fmt"
+	"github.com/getsentry/sentry-go"
 	"io"
 	"os"
 	"os/exec"
@@ -61,6 +63,38 @@ func startReaderDrain(wg *sync.WaitGroup, readerLogger *logrus.Entry, reader io.
 			}
 		}
 	}()
+}
+
+// SentryClient is configured before starting any jobs.
+var SentryClient *sentry.Client
+
+func runMonitoredJob(ctx *crontab.Context, job *crontab.Job, logger *logrus.Entry, passthrough bool) error {
+	if SentryClient == nil {
+		return runJob(ctx, job.Command, logger, passthrough)
+	}
+	slug := job.SentrySlug
+	if slug == "" {
+		digest := sha256.Sum256([]byte(job.Schedule + "\x00" + job.Command))
+		slug = fmt.Sprintf("supercronic-%x", digest[:12])
+	}
+	check := sentry.CheckIn{
+		MonitorSlug: slug,
+		Status:      sentry.CheckInStatusInProgress,
+	}
+	logger.WithField("monitor", check.MonitorSlug).Debug("sending Sentry check-in")
+	id := SentryClient.CaptureCheckIn(&check, nil, nil)
+	start := time.Now()
+	err := runJob(ctx, job.Command, logger, passthrough)
+	if id != nil {
+		check.ID = *id
+		check.Duration = time.Since(start)
+		check.Status = sentry.CheckInStatusOK
+		if err != nil {
+			check.Status = sentry.CheckInStatusError
+		}
+		SentryClient.CaptureCheckIn(&check, nil, nil)
+	}
+	return err
 }
 
 func runJob(cronCtx *crontab.Context, command string, jobLogger *logrus.Entry, passthroughLogs bool) error {
@@ -242,7 +276,7 @@ func StartJob(
 
 		defer timer.ObserveDuration()
 
-		err := runJob(cronCtx, job.Command, jobLogger, passthroughLogs)
+		err := runMonitoredJob(cronCtx, job, jobLogger, passthroughLogs)
 
 		promMetrics.CronsExecCounter.With(jobPromLabels(job)).Inc()
 

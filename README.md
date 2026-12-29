@@ -306,6 +306,20 @@ Release: Use the `-sentry-release` flag or the `SENTRY_RELEASE` environment vari
 $ ./supercronic -sentry-dsn YOUR_SENTRY_DSN -sentry-release YOUR_RELEASE
 ```
 
+#### Cron Monitoring
+
+Run `SENTRY_DSN=YOUR_DSN supercronic -sentry-crons ./crontab` to report each
+job start, outcome and duration. Monitoring defaults to off. Use `-debug`
+to see each monitor slug. Configure the matching schedule and timezone in
+Sentry for missed-run alerts. To assign a stable slug to the next job, add a comment above it.
+
+```cron
+#sentry-slug=this_is_a_slug
+0 3 * * * ./export
+```
+
+By default, identical schedule and command pairs share a monitor. Changing either produces a new slug.
+
 ## Questions and Support ###
 
 Please feel free to open an issue in this repository if you have any question
