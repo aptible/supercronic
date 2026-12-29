@@ -61,6 +61,7 @@ func ParseCrontab(reader io.Reader) (*Crontab, error) {
 	scanner := bufio.NewScanner(reader)
 
 	position := 0
+	var sentrySlug string
 
 	jobs := make([]*Job, 0)
 
@@ -76,6 +77,10 @@ func ParseCrontab(reader io.Reader) (*Crontab, error) {
 		}
 
 		if line[0] == '#' {
+			comment := strings.TrimSpace(line[1:])
+			if slug, ok := strings.CutPrefix(comment, "sentry-slug="); ok {
+				sentrySlug = strings.TrimSpace(slug)
+			}
 			continue
 		}
 
@@ -119,7 +124,8 @@ func ParseCrontab(reader io.Reader) (*Crontab, error) {
 			return nil, err
 		}
 
-		jobs = append(jobs, &Job{CrontabLine: *jobLine, Position: position})
+		jobs = append(jobs, &Job{CrontabLine: *jobLine, Position: position, SentrySlug: sentrySlug})
+		sentrySlug = ""
 		position++
 	}
 

@@ -310,3 +310,16 @@ func TestParseCrontab(t *testing.T) {
 		}
 	}
 }
+
+func TestSentrySlugAppliesToNextJob(t *testing.T) {
+	tab, err := ParseCrontab(bytes.NewBufferString(`#sentry-slug=this_is_a_slug
+# Daily export
+0 3 * * * ./export
+0 4 * * * ./cleanup
+`))
+	if !assert.NoError(t, err) || !assert.Len(t, tab.Jobs, 2) {
+		return
+	}
+	assert.Equal(t, "this_is_a_slug", tab.Jobs[0].SentrySlug)
+	assert.Empty(t, tab.Jobs[1].SentrySlug)
+}
