@@ -85,3 +85,24 @@ grep_test_file() {
   kill -s TERM "$PID"
   wait
 }
+
+@test "it stops on SIGTERM after two reload requests during a running job" {
+  echo '* * * * * * * echo a >> "$TEST_FILE"; sleep 4' > "$CRONTAB_FILE"
+
+  "${BATS_TEST_DIRNAME}/../supercronic" "$CRONTAB_FILE" 3>&- &
+  PID="$!"
+
+  # The first reload waits for the running job, the second one is still pending when SIGTERM arrives
+  wait_for grep_test_file a
+  kill -s USR2 "$PID"
+  sleep 0.5
+  kill -s USR2 "$PID"
+  sleep 0.5
+  kill -s TERM "$PID"
+
+  wait_for_exit() { ! kill -0 "$PID"; }
+  if ! wait_for wait_for_exit; then
+    kill -s KILL "$PID"
+    return 1
+  fi
+}
