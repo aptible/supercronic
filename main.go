@@ -190,7 +190,18 @@ func main() {
 	}
 
 	termChan := make(chan os.Signal, 1)
-	signal.Notify(termChan, signalList...)
+	signal.Notify(termChan, syscall.SIGINT, syscall.SIGTERM, syscall.SIGQUIT)
+
+	// Reload requests have their own channel, so that a pending reload can't
+	// take the place of a termination signal. One pending reload is enough.
+	reloadChan := make(chan os.Signal, 1)
+	signal.Notify(reloadChan, syscall.SIGUSR2)
+	requestReload := func() {
+		select {
+		case reloadChan <- syscall.SIGUSR2:
+		default:
+		}
+	}
 
 	if *inotify {
 		go func() {
@@ -205,7 +216,7 @@ func main() {
 					switch event.Op {
 					case event.Op & fsnotify.Write:
 						logrus.Debug("watched file changed")
-						termChan <- syscall.SIGUSR2
+						requestReload()
 
 					// workaround for k8s configmap and secret mounts
 					case event.Op & fsnotify.Remove:
@@ -214,7 +225,7 @@ func main() {
 							logrus.Fatal(err)
 							return
 						}
-						termChan <- syscall.SIGUSR2
+						requestReload()
 					}
 
 				case err, ok := <-watcher.Errors:
@@ -257,7 +268,11 @@ func main() {
 			cron.StartJob(&wg, tab.Context, job, exitCtx, cronLogger, *overlapping, *passthroughLogs, &promMetrics)
 		}
 
-		termSig := <-termChan
+		var termSig os.Signal
+		select {
+		case termSig = <-termChan:
+		case termSig = <-reloadChan:
+		}
 
 		if termSig == syscall.SIGUSR2 {
 			logrus.Infof("received %s, reloading crontab", termSig)
